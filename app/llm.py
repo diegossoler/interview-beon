@@ -1,7 +1,10 @@
 import anthropic
+from dotenv import load_dotenv
+
+load_dotenv()
 
 client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY
-MODEL = "claude-haiku-5-5"
+MODEL = "claude-sonnet-5-5"
 
 
 def ask(prompt: str, system: str = "", max_tokens: int = 1024) -> str:

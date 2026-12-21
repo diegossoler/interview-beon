@@ -4,3 +4,4 @@ pydantic
 anthropic
 httpx
 pytest
+python-dotenv
