@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BEON.tech assistant</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f4f5f7, #14161a);
+    --panel: light-dark(#ffffff, #1d2026);
+    --text: light-dark(#1b1e24, #e8eaee);
+    --muted: light-dark(#5c6470, #9aa3b0);
+    --line: light-dark(#d9dde3, #333842);
+    --accent: light-dark(#1f5fbf, #2f6fd0);
+    --error: light-dark(#b3261e, #ff9a92);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; height: 100dvh; display: flex; flex-direction: column;
+    background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  header, main, form { width: 100%; max-width: 720px; margin: 0 auto; padding: 16px; }
+  h1 { margin: 0; font-size: 1.125rem; }
+  header p { margin: 0; color: var(--muted); font-size: .875rem; }
+  main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .message {
+    max-width: 85%; padding: 10px 14px; border-radius: 12px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .assistant { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); }
+  .user { align-self: flex-end; background: var(--accent); color: #fff; }
+  .pending { color: var(--muted); }
+  .error { color: var(--error); }
+  form { display: flex; gap: 8px; }
+  input, button { font: inherit; padding: 10px 14px; border-radius: 10px; }
+  input {
+    flex: 1; min-width: 0; color: var(--text);
+    background: var(--panel); border: 1px solid var(--line);
+  }
+  button { border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>BEON.tech assistant</h1>
+  <p>Each message is answered on its own, without memory of earlier ones.</p>
+</header>
+<main id="messages" aria-live="polite">
+  <div class="message assistant">Hi! Ask me anything about BEON.tech.</div>
+</main>
+<form id="form">
+  <input id="text" aria-label="Your message" placeholder="Type your message" autocomplete="off" autofocus>
+  <button id="send">Send</button>
+</form>
+<script>
+  const messages = document.getElementById("messages");
+  const input = document.getElementById("text");
+  const send = document.getElementById("send");
+
+  function addMessage(text, className) {
+    const element = document.createElement("div");
+    element.className = "message " + className;
+    element.textContent = text;
+    messages.append(element);
+    messages.scrollTop = messages.scrollHeight;
+    return element;
+  }
+
+  document.getElementById("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text || send.disabled) return;
+
+    addMessage(text, "user");
+    input.value = "";
+    send.disabled = true;
+    const reply = addMessage("Thinking…", "assistant pending");
+    try {
+      const response = await fetch("/echo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(typeof body.detail === "string" ? body.detail : "Something went wrong");
+      }
+      reply.textContent = (await response.json()).response;
+      reply.className = "message assistant";
+    } catch (error) {
+      const offline = error instanceof TypeError;
+      reply.textContent = (offline ? "Could not reach the server" : error.message) + ". Please try again.";
+      reply.className = "message assistant error";
+    }
+    messages.scrollTop = messages.scrollHeight;
+    send.disabled = false;
+    input.focus();
+  });
+</script>
+</body>
+</html>
